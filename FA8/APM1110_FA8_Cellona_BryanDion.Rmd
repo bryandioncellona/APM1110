@@ -6,7 +6,6 @@ output:
   pdf_document:
     latex_engine: xelatex
     number_sections: false
-  word_document: default
 geometry: margin=1in
 fontsize: 11pt
 ---
