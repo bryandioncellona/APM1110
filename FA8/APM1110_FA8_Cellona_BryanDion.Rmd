@@ -1,0 +1,328 @@
+---
+title: 'APM1110: Probability and Probability Distributions'
+author: "Cellona, Bryan Dion J."
+subtitle: Formative Assessment 8
+output:
+  pdf_document:
+    latex_engine: xelatex
+    number_sections: false
+  word_document: default
+geometry: margin=1in
+fontsize: 11pt
+---
+
+## Problem 1
+
+An urn contains 10 red, 8 black, and 7 green balls. One of the colors is chosen at random (so each color is equally likely), and then 4 balls are randomly drawn without replacement from the urn. Let $X$ be the number of drawn balls of the selected color.
+
+### (a) Find $P(X=0)$.
+
+The total number of balls is $N=10+8+7=25$. The number of ways to draw 4 balls is
+
+$$
+\binom{25}{4}=12650.
+$$
+
+If red, black, or green is the selected color, there are 15, 17, or 18 balls of other colors, respectively. By the law of total probability,
+
+$$
+\begin{aligned}
+P(X=0)
+&=\frac{1}{3}\left[\frac{\binom{15}{4}}{\binom{25}{4}}+\frac{\binom{17}{4}}{\binom{25}{4}}+\frac{\binom{18}{4}}{\binom{25}{4}}\right]\\
+&=\frac{1}{3}\left[\frac{1365+2380+3060}{12650}\right]\\
+&=\frac{6805}{37950}\approx\boxed{0.1793}.
+\end{aligned}
+$$
+
+### (b) Find $P(X_i=1)$ for $i=1,2,3,4$.
+
+Let $X_i=1$ when the $i$th ball has the selected color, and $X_i=0$ otherwise. Each position has the same probability:
+
+$$
+\begin{aligned}
+P(X_i=1)
+&=\frac{1}{3}\left(\frac{10}{25}+\frac{8}{25}+\frac{7}{25}\right)\\
+&=\frac{1}{3}(1)=\frac{1}{3}\approx\boxed{0.3333}.
+\end{aligned}
+$$
+
+This holds for all four positions even though draws without replacement are dependent.
+
+### (c) Find $E[X]$.
+
+Write $X$ as a sum of indicator variables:
+
+$$
+X=X_1+X_2+X_3+X_4.
+$$
+
+By linearity of expectation and $E[X_i]=P(X_i=1)=1/3$,
+
+$$
+\begin{aligned}
+E[X]
+&=\sum_{i=1}^{4}E[X_i]\\
+&=4\left(\frac{1}{3}\right)=\frac{4}{3}\approx\boxed{1.3333}.
+\end{aligned}
+$$
+
+**Numerical check in R**
+
+```{r problem1_check}
+total <- choose(25, 4)
+p_x0 <- mean(choose(c(15, 17, 18), 4) / total)
+p_xi <- mean(c(10, 8, 7) / 25)
+e_x <- 4 * p_xi
+round(c(P_X_0 = p_x0, P_Xi_1 = p_xi, E_X = e_x), 4)
+```
+
+\newpage
+
+## Problem 2
+
+The random variable $X$ is said to have the Yule-Simon distribution if
+
+$$
+P(X=n)=\frac{4}{n(n+1)(n+2)},\qquad n\geq 1.
+$$
+
+### (a) Show that the preceding is a probability mass function.
+
+For every $n\geq 1$, $P(X=n)>0$. To check that the probabilities sum to 1, note that
+
+$$
+\frac{4}{n(n+1)(n+2)}
+=2\left[\frac{1}{n(n+1)}-\frac{1}{(n+1)(n+2)}\right].
+$$
+
+The finite sum telescopes:
+
+$$
+\begin{aligned}
+\sum_{n=1}^{N}P(X=n)
+&=2\left[\frac{1}{1(2)}-\frac{1}{(N+1)(N+2)}\right]\\
+&=1-\frac{2}{(N+1)(N+2)}.
+\end{aligned}
+$$
+
+Taking $N\to\infty$ gives
+
+$$
+\boxed{\sum_{n=1}^{\infty}P(X=n)=1}.
+$$
+
+Therefore, it is a valid probability mass function.
+
+### (b) Show that $E[X]=2$.
+
+$$
+\begin{aligned}
+E[X]
+&=\sum_{n=1}^{\infty}nP(X=n)\\
+&=4\sum_{n=1}^{\infty}\frac{1}{(n+1)(n+2)}\\
+&=4\sum_{n=1}^{\infty}\left(\frac{1}{n+1}-\frac{1}{n+2}\right)\\
+&=4\left(\frac{1}{2}\right)=\frac{4}{2}=\boxed{2}.
+\end{aligned}
+$$
+
+### (c) Show that $E[X^2]=\infty$.
+
+$$
+\begin{aligned}
+E[X^2]
+&=\sum_{n=1}^{\infty}n^2P(X=n)\\
+&=4\sum_{n=1}^{\infty}\frac{n}{(n+1)(n+2)}.
+\end{aligned}
+$$
+
+Use partial fractions:
+
+$$
+\begin{aligned}
+\frac{n}{(n+1)(n+2)}
+&=-\frac{1}{n+1}+\frac{2}{n+2}\\
+&=\frac{1}{n+2}-\left(\frac{1}{n+1}-\frac{1}{n+2}\right).
+\end{aligned}
+$$
+
+Therefore,
+
+$$
+E[X^2]=4\left[\sum_{n=1}^{\infty}\frac{1}{n+2}
+-\sum_{n=1}^{\infty}\left(\frac{1}{n+1}-\frac{1}{n+2}\right)\right].
+$$
+
+The first series is a divergent harmonic-series tail, while the second is a telescoping series equal to $1/2$. Thus,
+
+$$
+\boxed{E[X^2]=\infty}.
+$$
+
+**Numerical check in R**
+
+```{r problem2_check}
+n <- 1:1e6
+p <- 4 / (n * (n + 1) * (n + 2))
+sum(p)                              
+sum(n * p)                          
+cumsum(n^2 * p)[c(100, 10000, 1e6)] 
+```
+
+\newpage
+
+## Problem 3
+
+The probability density function of $X$ is given by
+
+$$
+f(x)=\begin{cases}
+a+bx^2, & 0\leq x\leq 1,\\
+0, & \text{otherwise},
+\end{cases}
+\qquad E[X]=\frac{3}{5}.
+$$
+
+Find the values of $a$ and $b$.
+
+**Step 1: Total probability must equal 1.**
+
+$$
+\int_0^1(a+bx^2)\,dx=1
+\quad\Longrightarrow\quad
+\boxed{a+\frac{b}{3}=1}. \tag{1}
+$$
+
+**Step 2: Use the given expected value.**
+
+$$
+\int_0^1x(a+bx^2)\,dx=\frac{3}{5}
+\quad\Longrightarrow\quad
+\boxed{\frac{a}{2}+\frac{b}{4}=\frac{3}{5}}. \tag{2}
+$$
+
+**Step 3: Solve the two equations.** From (1), $a=1-b/3$. Substitute into (2):
+
+$$
+\frac{1}{2}\left(1-\frac{b}{3}\right)+\frac{b}{4}=\frac{3}{5}
+\quad\Longrightarrow\quad
+\frac{1}{2}+\frac{b}{12}=\frac{3}{5}.
+$$
+
+Thus $b/12=1/10$, so $b=6/5$. Then $a=1-(6/5)/3=3/5$. Both values make $f(x)\geq 0$ on $[0,1]$.
+
+**Final answers:**
+
+$$
+\boxed{a=\frac{3}{5}=0.6000,\qquad b=\frac{6}{5}=1.2000}.
+$$
+
+**Numerical check in R**
+
+```{r problem3_check}
+a <- 3 / 5
+b <- 6 / 5
+round(c(a = a, b = b), 4)
+c(total_area = a + b / 3, expected_value = a / 2 + b / 4)
+```
+
+\newpage
+
+## Problem 4
+
+Let $X$ be a random variable having expected value $\mu$ and variance $\sigma^2$. Assuming $\sigma>0$, find the expected value and variance of
+
+$$
+Y=\frac{X-\mu}{\sigma}.
+$$
+
+**Expected value:**
+
+$$
+\begin{aligned}
+E[Y]
+&=E\left[\frac{X-\mu}{\sigma}\right]\\
+&=\frac{E[X]-\mu}{\sigma}\\
+&=\frac{\mu-\mu}{\sigma}=\boxed{0}.
+\end{aligned}
+$$
+
+**Variance:** Using $\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)$,
+
+$$
+\begin{aligned}
+\operatorname{Var}(Y)
+&=\operatorname{Var}\left(\frac{X-\mu}{\sigma}\right)\\
+&=\frac{1}{\sigma^2}\operatorname{Var}(X)\\
+&=\frac{\sigma^2}{\sigma^2}=\boxed{1}.
+\end{aligned}
+$$
+
+\newpage
+
+## Problem 5
+
+Let $X$ and $Y$ be independent Poisson random variables with parameters $\lambda_1=2$ and $\lambda_2=3$, respectively. Let $W=X+Y$.
+
+### (a) Using the property of sums of independent random variables, derive the moment-generating function (MGF) $M_W(t)$ of $W$.
+
+The MGF of a Poisson random variable is $M(t)=e^{\lambda(e^t-1)}$.
+
+Independence implies the MGF of the sum is the product:
+
+$$
+\begin{aligned}
+M_W(t)
+&=M_X(t)M_Y(t)\\
+&=e^{2(e^t-1)}e^{3(e^t-1)}\\
+&=\boxed{e^{5(e^t-1)}}.
+\end{aligned}
+$$
+
+### (b) Based on the uniqueness property of MGFs, identify the probability distribution and parameter(s) of $W$.
+
+The MGF $e^{5(e^t-1)}$ is the MGF of a Poisson distribution with parameter $\lambda=5$. By uniqueness of MGFs,
+
+$$
+\boxed{W\sim\operatorname{Poisson}(5)}.
+$$
+
+### (c) Determine $E[W]$ and $E[W^2]$ by successively differentiating $M_W(t)$ and evaluating at $t=0$.
+
+The first two raw moments are $E[W]=M_W'(0)$ and $E[W^2]=M_W''(0)$.
+
+**First derivative (chain rule):**
+
+$$
+M_W'(t)=5e^t e^{5(e^t-1)}.
+$$
+
+Evaluate at $t=0$:
+
+$$
+E[W]=M_W'(0)=5(1)(1)=\boxed{5}.
+$$
+
+**Second derivative (product rule):**
+
+$$
+\begin{aligned}
+M_W''(t)
+&=5e^t e^{5(e^t-1)}+25e^{2t}e^{5(e^t-1)}\\
+&=(5e^t+25e^{2t})e^{5(e^t-1)}.
+\end{aligned}
+$$
+
+Evaluate at $t=0$:
+
+$$
+E[W^2]=M_W''(0)=(5+25)(1)=\boxed{30}.
+$$
+
+**Numerical check in R**
+
+```{r problem5_check}
+M <- expression(exp(5 * (exp(t) - 1)))
+d1 <- D(M[[1]], "t")
+d2 <- D(d1, "t")
+c(E_W = eval(d1, list(t = 0)), E_W2 = eval(d2, list(t = 0)))
+```
