@@ -1,0 +1,461 @@
+---
+title: "APM1110: Probability and Probability Distributions"
+subtitle: "Formative Assessment 10"
+output:
+  pdf_document:
+    latex_engine: xelatex
+    toc: false
+    number_sections: false
+fontsize: 12pt
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+options(digits = 7)
+```
+
+# Item 1 — Markov's and Chebyshev's inequalities (7 points)
+
+Let $X$ be the test score of a randomly selected student. The given mean is
+
+$$E[X]=\mu=75.$$
+
+## (a) Upper bound for a score exceeding 85 (2 points)
+
+**Step 1: Apply Markov's inequality.** Since a test score is nonnegative, for any $t>0$,
+
+$$P(X\ge t)\le \frac{E[X]}{t}.$$
+
+**Step 2: Substitute the given values.** Since $\{X>85\}\subseteq\{X\ge85\}$,
+
+$$
+\begin{aligned}
+P(X>85)&\le P(X\ge85)\\
+&\le \frac{75}{85}\\
+&=\frac{15}{17}\approx0.88235.
+\end{aligned}
+$$
+
+```{r item1a}
+75 / 85
+```
+
+**Final answer:** $\boxed{P(X>85)\le 0.88235\text{ (approximately)}}$. The upper bound is approximately 88.24%.
+
+## (b) Probability of a score between 65 and 85 (2 points)
+
+In addition to $\mu=75$, we are given $\sigma^2=\operatorname{Var}(X)=25$.
+
+**Step 1: Apply Chebyshev's inequality.** For any $k>0$,
+
+$$P(|X-\mu|\ge k)\le \frac{\sigma^2}{k^2}.$$
+
+The distance from the mean to either endpoint is $85-75=75-65=10$.
+
+**Step 2: Substitute and take the complement.**
+
+$$
+\begin{aligned}
+P(|X-75|\ge10)&\le\frac{25}{10^2}=0.25,\\
+P(|X-75|<10)&=1-P(|X-75|\ge10)\\
+&\ge1-0.25=0.75.
+\end{aligned}
+$$
+
+Since $|X-75|<10$ is equivalent to $65<X<85$,
+
+```{r item1b}
+1 - 25 / 10^2
+```
+
+**Final answer:** $\boxed{P(65<X<85)\ge0.75}$. At least 75% of the probability lies between the two scores. The same lower bound holds if the endpoints are included.
+
+## (c) Number of students needed (3 points)
+
+**Step 1: Find the mean and variance of the sample average.** Assume that the students' scores $X_1,\ldots,X_n$ are independent, with common mean 75 and variance 25. Define
+
+$$\bar X=\frac{1}{n}\sum_{i=1}^{n}X_i.$$
+
+By linearity of expectation and independence,
+
+$$
+\begin{aligned}
+E[\bar X]&=\frac{1}{n}\sum_{i=1}^{n}75=75,\\
+\operatorname{Var}(\bar X)&=\frac{1}{n^2}\sum_{i=1}^{n}25\\
+&=\frac{25}{n}.
+\end{aligned}
+$$
+
+**Step 2: Apply Chebyshev's inequality (not the Central Limit Theorem).**
+
+$$
+\begin{aligned}
+P(|\bar X-75|\ge5)&\le\frac{25/n}{5^2}=\frac{1}{n},\\
+P(|\bar X-75|<5)&\ge1-\frac{1}{n}.
+\end{aligned}
+$$
+
+**Step 3: Require the lower bound to be at least 0.90.**
+
+$$
+\begin{aligned}
+1-\frac{1}{n}&\ge0.90,\\
+\frac{1}{n}&\le0.10,\\
+n&\ge10.
+\end{aligned}
+$$
+
+```{r item1c}
+n_min <- ceiling(1 / 0.10)
+n_min
+1 - 1 / n_min
+```
+
+**Final answer:** $\boxed{n=10\text{ students}}$ is sufficient by Chebyshev's inequality. At $n=10$, the probability is guaranteed to be at least 0.90 under the stated independence assumption. Without an assumption controlling the dependence of the scores, this guarantee need not hold.
+
+# Item 2 — Sum of Poisson random variables (6 points)
+
+Let $X_1,\ldots,X_{20}$ be independent Poisson random variables with mean 1. Define
+
+$$S=\sum_{i=1}^{20}X_i.$$
+
+For a Poisson random variable with parameter $\lambda$, $E[X]=\operatorname{Var}(X)=\lambda$. Therefore,
+
+$$
+\begin{aligned}
+E[S]&=\sum_{i=1}^{20}E[X_i]=20(1)=20,\\
+\operatorname{Var}(S)&=\sum_{i=1}^{20}\operatorname{Var}(X_i)=20(1)=20,\\
+\operatorname{SD}(S)&=\sqrt{20}.
+\end{aligned}
+$$
+
+## (a) Markov's inequality (2 points)
+
+**Step 1: Apply Markov's inequality to the nonnegative random variable** $S$.
+
+$$
+\begin{aligned}
+P(S>15)&\le P(S\ge15)\\
+&\le\frac{E[S]}{15}\\
+&=\frac{20}{15}=\frac43\approx1.33333.
+\end{aligned}
+$$
+
+**Step 2: Interpret the bound.** A probability cannot exceed 1. Thus the Markov bound of $4/3$ is valid but uninformative. Because $S$ takes integer values, we can also use $P(S>15)=P(S\ge16)$ to obtain $20/16=1.25$, which is still greater than 1.
+
+```{r item2a}
+20 / 15
+20 / 16
+min(1, 20 / 16)
+```
+
+**Final answer:** The direct Markov bound is $\boxed{P(S>15)\le4/3}$. Taking account of the fact that probabilities are at most 1 gives the trivial bound $\boxed{P(S>15)\le1}$.
+
+## (b) Central Limit Theorem approximation (4 points)
+
+**Step 1: Apply the Central Limit Theorem (CLT).** For independent identically distributed random variables with finite variance, the standardized sum is approximately standard normal. Hence,
+
+$$Z=\frac{S-20}{\sqrt{20}}\approx N(0,1).$$
+
+**Step 2: Standardize the requested probability.** Let $\Phi$ denote the standard normal cumulative distribution function. The direct CLT approximation is
+
+$$
+\begin{aligned}
+P(S>15)&\approx P\left(Z>\frac{15-20}{\sqrt{20}}\right)\\
+&=P(Z>-1.11803)\\
+&=1-\Phi(-1.11803)\\
+&\approx0.86822.
+\end{aligned}
+$$
+
+```{r item2b-direct}
+z_direct <- (15 - 20) / sqrt(20)
+z_direct
+pnorm(z_direct, lower.tail = FALSE)
+```
+
+**Step 3: Apply a continuity correction for a more accurate normal approximation.** Since $S$ is discrete, $S>15$ means $S\ge16$. The corresponding continuous threshold is 15.5.
+
+$$
+\begin{aligned}
+P(S\ge16)&\approx P\left(Z>\frac{15.5-20}{\sqrt{20}}\right)\\
+&=P(Z>-1.00623)\\
+&=1-\Phi(-1.00623)\\
+&\approx0.84285.
+\end{aligned}
+$$
+
+```{r item2b-corrected}
+z_corrected <- (15.5 - 20) / sqrt(20)
+z_corrected
+pnorm(z_corrected, lower.tail = FALSE)
+```
+
+**Final answer:** $\boxed{P(S>15)\approx0.86822}$ by the direct CLT approximation, or $\boxed{P(S>15)\approx0.84285}$ with continuity correction (preferred for this discrete sum).
+
+For comparison only, the exact sum has the distribution $S\sim\operatorname{Poisson}(20)$, so the exact probability can be checked in R:
+
+```{r item2b-exact-check}
+ppois(15, lambda = 20, lower.tail = FALSE)
+```
+
+The exact value is approximately 0.84349, which is close to the continuity-corrected approximation.
+
+# Item 3 — Measurement signal-to-noise ratio (6 points)
+
+The measurement signal-to-noise ratio (SNR) is defined as
+
+$$\mathrm{SNR}=\frac{|\mu|}{\sigma}=\frac{|E[X]|}{\sqrt{\operatorname{Var}(X)}}.$$
+
+For each distribution, substitute its mean and standard deviation. Assume nondegenerate parameters so that the standard deviation is positive.
+
+## (a) Poisson with mean $\lambda$ (1 point)
+
+For $X\sim\operatorname{Poisson}(\lambda)$ with $\lambda>0$,
+
+$$E[X]=\lambda,\qquad \operatorname{Var}(X)=\lambda,\qquad \sigma=\sqrt\lambda.$$
+
+Substitute:
+
+$$\mathrm{SNR}=\frac{|\lambda|}{\sqrt\lambda}=\frac{\lambda}{\sqrt\lambda}=\sqrt\lambda.$$
+
+**Final answer:** $\boxed{\sqrt\lambda}$.
+
+## (b) Binomial with parameters $n$ and $p$ (1 point)
+
+For $X\sim\operatorname{Binomial}(n,p)$ with $n>0$ and $0<p<1$,
+
+$$E[X]=np,\qquad \operatorname{Var}(X)=np(1-p),\qquad \sigma=\sqrt{np(1-p)}.$$
+
+Substitute:
+
+$$\mathrm{SNR}=\frac{|np|}{\sqrt{np(1-p)}}=\frac{np}{\sqrt{np(1-p)}}=\sqrt{\frac{np}{1-p}}.$$
+
+**Final answer:** $\boxed{\sqrt{\frac{np}{1-p}}}$.
+
+## (c) Geometric with mean $1/p$ (1 point)
+
+Use the geometric distribution on $1,2,3,\ldots$, representing the trial number of the first success, where $0<p<1$.
+
+$$E[X]=\frac1p,\qquad \operatorname{Var}(X)=\frac{1-p}{p^2},\qquad \sigma=\frac{\sqrt{1-p}}{p}.$$
+
+Substitute:
+
+$$\mathrm{SNR}=\frac{|1/p|}{\sqrt{1-p}/p}=\frac{1/p}{\sqrt{1-p}/p}=\frac1{\sqrt{1-p}}.$$
+
+**Final answer:** $\boxed{\frac1{\sqrt{1-p}}}$.
+
+## (d) Uniform over $(a,b)$ (1 point)
+
+For $X\sim\operatorname{Uniform}(a,b)$ with $a<b$,
+
+$$E[X]=\frac{a+b}{2},\qquad \operatorname{Var}(X)=\frac{(b-a)^2}{12},\qquad \sigma=\frac{b-a}{\sqrt{12}}.$$
+
+Substitute:
+
+$$
+\begin{aligned}
+\mathrm{SNR}&=\frac{|(a+b)/2|}{(b-a)/\sqrt{12}}\\
+&=\frac{\sqrt{12}|a+b|}{2(b-a)}\\
+&=\frac{\sqrt3|a+b|}{b-a}.
+\end{aligned}
+$$
+
+**Final answer:** $\boxed{\frac{\sqrt3|a+b|}{b-a}}$.
+
+## (e) Exponential with mean $1/\lambda$ (1 point)
+
+For $X\sim\operatorname{Exponential}(\lambda)$ with rate $\lambda>0$,
+
+$$E[X]=\frac1\lambda,\qquad \operatorname{Var}(X)=\frac1{\lambda^2},\qquad \sigma=\frac1\lambda.$$
+
+Substitute:
+
+$$\mathrm{SNR}=\frac{|1/\lambda|}{1/\lambda}=1.$$
+
+**Final answer:** $\boxed{1}$.
+
+## (f) Normal with parameters $\mu$ and $\sigma^2$ (1 point)
+
+For $X\sim N(\mu,\sigma^2)$ with $\sigma>0$,
+
+$$E[X]=\mu,\qquad \operatorname{Var}(X)=\sigma^2,\qquad \operatorname{SD}(X)=\sigma.$$
+
+Substitute:
+
+$$\mathrm{SNR}=\frac{|E[X]|}{\sqrt{\operatorname{Var}(X)}}=\frac{|\mu|}{\sigma}.$$
+
+**Final answer:** $\boxed{\frac{|\mu|}{\sigma}}$.
+
+# Item 4 — Bridge structural damage (6 points)
+
+All weights are measured in units of 1,000 pounds. Let $W$ be the weight the bridge can withstand and $X_i$ be the weight of car $i$.
+
+$$W\sim N(400,40^2),\qquad E[X_i]=3,\qquad \operatorname{SD}(X_i)=0.3.$$
+
+Assume the car weights are independent and identically distributed, and that they are independent of $W$. These are the usual assumptions needed for this calculation; independence is not expressly stated in the problem.
+
+**Step 1: Find the distribution of the total weight of** $n$ cars. Let
+
+$$S_n=\sum_{i=1}^n X_i.$$
+
+Then
+
+$$
+\begin{aligned}
+E[S_n]&=3n,\\
+\operatorname{Var}(S_n)&=n(0.3)^2=0.09n.
+\end{aligned}
+$$
+
+By the Central Limit Theorem, for sufficiently large $n$,
+
+$$S_n\approx N(3n,0.09n).$$
+
+**Step 2: Define the difference between the load and the bridge capacity.** Structural damage occurs when $S_n>W$. Define $D=S_n-W$. By independence, the mean and variance are
+
+$$
+\begin{aligned}
+E[D]&=3n-400,\\
+\operatorname{Var}(D)&=\operatorname{Var}(S_n)+\operatorname{Var}(W)\\
+&=0.09n+40^2\\
+&=0.09n+1600.
+\end{aligned}
+$$
+
+Since $W$ is normal and $S_n$ is approximately normal, $D\approx N(3n-400,1600+0.09n)$.
+
+**Step 3: Express the probability of damage.** Using standardization and the symmetry of the standard normal distribution,
+
+$$
+\begin{aligned}
+P(S_n>W)&=P(D>0)\\
+&\approx P\left(Z>\frac{400-3n}{\sqrt{1600+0.09n}}\right)\\
+&=\Phi\left(\frac{3n-400}{\sqrt{1600+0.09n}}\right).
+\end{aligned}
+$$
+
+We want this probability to exceed 0.10. The 10th percentile of the standard normal distribution is $\Phi^{-1}(0.10)\approx-1.28155$. Since $\Phi$ is increasing, solve
+
+$$
+\frac{3n-400}{\sqrt{1600+0.09n}}>-1.28155.
+$$
+
+**Step 4: Solve for the cutoff and check the neighboring integers in R.**
+
+```{r item4}
+z_10 <- qnorm(0.10)
+z_10
+
+# Solve for the real-valued cutoff.
+f <- function(n) {
+  (3 * n - 400) / sqrt(1600 + 0.09 * n) - z_10
+}
+cutoff <- uniroot(f, interval = c(0, 200))$root
+cutoff
+
+# Strictly exceed 0.10, so take the next integer.
+n_cars <- floor(cutoff) + 1
+n_cars
+
+p_damage <- function(n) {
+  pnorm((3 * n - 400) / sqrt(1600 + 0.09 * n))
+}
+data.frame(cars = c(n_cars - 1, n_cars),
+           probability = p_damage(c(n_cars - 1, n_cars)))
+```
+
+The real-valued cutoff is approximately 116.19 cars. The standardized expression increases with $n\ge0$, since its derivative is
+
+$$\frac{3(1600+0.09n)-0.045(3n-400)}{(1600+0.09n)^{3/2}}=\frac{4818+0.135n}{(1600+0.09n)^{3/2}}>0.$$
+
+Thus checking the adjacent integers identifies the smallest number satisfying the inequality:
+
+$$
+\begin{aligned}
+P(\text{damage with 116 cars})&\approx\Phi\left(\frac{348-400}{\sqrt{1610.44}}\right)\\
+&\approx0.09753<0.10,\\
+P(\text{damage with 117 cars})&\approx\Phi\left(\frac{351-400}{\sqrt{1610.53}}\right)\\
+&\approx0.11105>0.10.
+\end{aligned}
+$$
+
+**Final answer:** $\boxed{117\text{ cars}}$. Under the normal approximation and stated independence assumptions, the probability of structural damage first exceeds 10% at 117 cars, with an estimated probability of 11.10%.
+
+# Item 5 — Stock price after 10 days (5 points)
+
+The stock price follows the recurrence $Y_n=Y_{n-1}+X_n$, where the daily changes $X_1,X_2,\ldots$ are independent and identically distributed with mean 0 and variance 1. The initial stock price is $Y_0=100$.
+
+**Step 1: Express the stock price after 10 days.** Repeated substitution gives
+
+$$Y_{10}=Y_0+\sum_{i=1}^{10}X_i=100+\sum_{i=1}^{10}X_i.$$
+
+Let $T=\sum_{i=1}^{10}X_i$. By linearity of expectation and independence,
+
+$$
+\begin{aligned}
+E[T]&=10(0)=0,\\
+\operatorname{Var}(T)&=10(1)=10,\\
+E[Y_{10}]&=100+0=100,\\
+\operatorname{Var}(Y_{10})&=10.
+\end{aligned}
+$$
+
+**Step 2: Rewrite the probability of interest.**
+
+$$P(Y_{10}>105)=P(T>5).$$
+
+**Step 3: Apply Chebyshev's inequality for a distribution-free upper bound.** Because the event $T>5$ is contained in $|T|\ge5$,
+
+$$
+\begin{aligned}
+P(T>5)&\le P(|T|\ge5)\\
+&\le\frac{\operatorname{Var}(T)}{5^2}\\
+&=\frac{10}{25}=0.40.
+\end{aligned}
+$$
+
+```{r item5-chebyshev}
+10 / 5^2
+```
+
+This guarantees that the probability is at most 40%, without assuming a particular distribution of the daily changes.
+
+**Step 4: Obtain a stronger guaranteed bound using Cantelli's inequality (one-sided Chebyshev).** For a random variable with mean $\mu$ and finite variance $v$, and any $a>0$,
+
+$$P(T-\mu\ge a)\le\frac{v}{v+a^2}.$$
+
+Here $\mu=0$, $v=10$ and $a=5$. Therefore,
+
+$$
+\begin{aligned}
+P(Y_{10}>105)&=P(T>5)\\
+&\le P(T\ge5)\\
+&\le\frac{10}{10+5^2}\\
+&=\frac{2}{7}\approx0.28571.
+\end{aligned}
+$$
+
+```{r item5-cantelli}
+10 / (10 + 5^2)
+```
+
+**Step 5: Optional Central Limit Theorem approximation.** If a normal approximation is appropriate, then $T\approx N(0,10)$. Standardizing,
+
+$$
+\begin{aligned}
+P(Y_{10}>105)&=P(T>5)\\
+&\approx P\left(Z>\frac5{\sqrt{10}}\right)\\
+&=P(Z>1.58114)\\
+&=1-\Phi(1.58114)\\
+&\approx0.05692.
+\end{aligned}
+$$
+
+```{r item5-clt}
+z_stock <- 5 / sqrt(10)
+z_stock
+pnorm(z_stock, lower.tail = FALSE)
+```
+
+**Final answer:** The standard Chebyshev bound is $\boxed{P(Y_{10}>105)\le0.40}$. The stronger one-sided bound is $\boxed{P(Y_{10}>105)\le2/7\approx0.28571}$. A CLT approximation gives $\boxed{P(Y_{10}>105)\approx0.05692}$ (about 5.69%), but with only 10 days and no specified distribution, the quality of this approximation is not guaranteed. The exact probability cannot be determined from the given information alone.
