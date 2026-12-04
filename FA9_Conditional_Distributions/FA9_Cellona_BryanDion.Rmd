@@ -1,0 +1,235 @@
+---
+title: "APM1110: Probability and Probability Distributions"
+subtitle: "Formative Assessment 9"
+output:
+  pdf_document: default
+---
+
+# Introduction
+
+This assessment uses simulated data in R to study stochastic independence, sums of independent random variables, and conditional distributions. The results are compared with the properties of probability distributions.
+
+# Dataset Description and Simulation Design
+
+For Parts 1 to 3, 5,000 observations are generated from two independent binomial distributions:
+
+- X: Number of heads in 2 fair coin tosses, Binomial(2, 0.5).
+- Y: Number of heads in 3 fair coin tosses, Binomial(3, 0.5).
+
+For Part 4, a separate continuous dataset is generated using normal distributions. The seed is set to make the results reproducible.
+
+```{r setup}
+set.seed(123)
+n <- 5000
+X <- rbinom(n, size = 2, prob = 0.5)
+Y <- rbinom(n, size = 3, prob = 0.5)
+```
+
+# Part 1. Stochastic Independence
+
+## a. Description of the variables
+
+X takes values from 0 to 2, while Y takes values from 0 to 3. Both variables represent the number of heads in separate groups of fair coin tosses. They are generated independently using `rbinom()`.
+
+## b. Relationship between X and Y
+
+```{r part1-relationship}
+cor(X, Y)
+```
+
+The correlation is `r round(cor(X, Y), 4)`. A value close to zero indicates little linear relationship between X and Y. However, correlation alone does not prove independence.
+
+## c. Joint and marginal probability distributions
+
+```{r part1-probabilities}
+joint <- prop.table(table(X, Y))
+px <- rowSums(joint)
+py <- colSums(joint)
+
+round(joint, 4)
+round(px, 4)
+round(py, 4)
+```
+
+The joint table shows the probability of each combination of X and Y. The row sums give the marginal probabilities of X, while the column sums give the marginal probabilities of Y.
+
+## d. Factorization criterion
+
+Two discrete random variables are independent if
+
+$$P(X=x,Y=y)=P(X=x)P(Y=y).$$
+
+```{r part1-factorization}
+product <- outer(px, py)
+round(product, 4)
+
+# Difference between joint and product probabilities
+round(joint - product, 4)
+max(abs(joint - product))
+```
+
+The maximum absolute difference between the joint probabilities and the products of the marginal probabilities is `r round(max(abs(joint - product)), 4)`. The two tables are expected to be close, with small differences due to random sampling. Since X and Y were generated independently, the results illustrate the factorization criterion for independence.
+
+# Part 2. Sums of Independent Random Variables
+
+## a. Distributions and parameters
+
+The independent variables from the simulation are used again: X follows Binomial(2, 0.5), and Y follows Binomial(3, 0.5). Their sum S follows Binomial(5, 0.5) because they have the same probability of success.
+
+## b. Generate observations
+
+The setup chunk generated 5,000 independent pairs of X and Y.
+
+```{r part2-counts}
+length(X)
+length(Y)
+```
+
+## c. Distribution of S
+
+```{r part2-sum, fig.width=6, fig.height=4}
+S <- X + Y
+
+hist(S, breaks = seq(-0.5, 5.5, by = 1),
+     probability = TRUE, col = "lightblue",
+     main = "Distribution of S = X + Y",
+     xlab = "S (total number of heads)", ylab = "Probability")
+```
+
+The histogram shows the distribution of the total number of heads in five fair coin tosses. Values near 2 and 3 are more likely than values near 0 and 5, as expected for a binomial distribution with probability 0.5.
+
+## d. Theoretical and simulated mean and variance
+
+For independent variables, the expected values and variances can be added:
+
+$$E(S)=E(X)+E(Y)$$ $$Var(S)=Var(X)+Var(Y)$$
+
+```{r part2-comparison}
+mean_theoretical <- 2 * 0.5 + 3 * 0.5
+var_theoretical <- 2 * 0.5 * 0.5 + 3 * 0.5 * 0.5
+
+comparison <- data.frame(
+  Measure = c("Mean", "Variance"),
+  Theoretical = c(mean_theoretical, var_theoretical),
+  Simulated = c(mean(S), var(S))
+)
+knitr::kable(comparison, digits = 4,
+             caption = "Theoretical and simulated mean and variance of S")
+```
+
+The theoretical mean is `r mean_theoretical`, and the theoretical variance is `r var_theoretical`. The simulated mean and variance are `r round(mean(S), 4)` and `r round(var(S), 4)`, respectively. The differences are `r round(abs(mean(S) - mean_theoretical), 4)` for the mean and `r round(abs(var(S) - var_theoretical), 4)` for the variance. Small differences support the properties of sums of independent variables and are expected because only a finite number of observations are used.
+
+# Part 3. Conditional Distributions - Discrete Case
+
+## a. Joint probability distribution
+
+The same discrete variables X and Y are used in this part.
+
+```{r part3-joint}
+round(joint, 4)
+```
+
+## b. Marginal probability distributions
+
+```{r part3-marginal}
+round(px, 4)
+round(py, 4)
+```
+
+## c. Conditional distribution of X given Y = 1
+
+The conditional probability is calculated using
+
+$$P(X=x\mid Y=1)=\frac{P(X=x,Y=1)}{P(Y=1)}.$$
+
+```{r part3-conditional}
+conditional <- joint[, "1"] / py["1"]
+round(conditional, 4)
+
+# Compare the marginal and conditional probabilities
+comparison_discrete <- data.frame(
+  X = 0:2,
+  Marginal = as.numeric(px),
+  Conditional = as.numeric(conditional)
+)
+knitr::kable(comparison_discrete, digits = 4,
+             caption = "Marginal and conditional probabilities of X")
+```
+
+## d. Interpretation
+
+The maximum difference between the marginal and conditional probabilities is `r round(max(abs(px - conditional)), 4)`. The probabilities should be similar because X and Y are independent. Knowing that Y equals 1 does not change the theoretical distribution of X. Any small differences in the table are due to sampling variation.
+
+# Part 4. Conditional Distributions - Continuous Case
+
+## a. Generate continuous random variables
+
+For this part, Y is generated from a standard normal distribution with mean 0 and standard deviation 1. An independent error variable E has the same distribution. X is defined as Y + E. Therefore, X follows a normal distribution with mean 0 and variance 2 (standard deviation $\sqrt{2}$). Unlike Parts 1 to 3, X and Y are dependent.
+
+```{r part4-simulation}
+Y_cont <- rnorm(n, mean = 0, sd = 1)
+E <- rnorm(n, mean = 0, sd = 1)
+X_cont <- Y_cont + E
+```
+
+## b. Marginal and joint distributions
+
+```{r part4-marginal, fig.width=7, fig.height=4}
+par(mfrow = c(1, 2))
+hist(X_cont, probability = TRUE, col = "lightblue",
+     main = "Marginal of X", xlab = "X")
+lines(density(X_cont), lwd = 2)
+
+hist(Y_cont, probability = TRUE, col = "lightgreen",
+     main = "Marginal of Y", xlab = "Y")
+lines(density(Y_cont), lwd = 2)
+par(mfrow = c(1, 1))
+```
+
+```{r part4-joint, fig.width=6, fig.height=4}
+plot(Y_cont, X_cont, pch = 16, cex = 0.4,
+     col = "steelblue", main = "Joint distribution of X and Y",
+     xlab = "Y", ylab = "X")
+cor(X_cont, Y_cont)
+```
+
+Both marginal distributions are approximately bell-shaped. The scatter plot shows a positive relationship because X contains Y as one of its components. The correlation is `r round(cor(X_cont, Y_cont), 4)`.
+
+## c. Conditional distribution of X given 0.5 \<= Y \<= 1.5
+
+```{r part4-conditional, fig.width=6, fig.height=4}
+X_cond <- X_cont[Y_cont >= 0.5 & Y_cont <= 1.5]
+
+marginal_density <- density(X_cont)
+conditional_density <- density(X_cond)
+
+plot(marginal_density, col = "blue", lwd = 2,
+     ylim = c(0, max(marginal_density$y, conditional_density$y)),
+     main = "Marginal and conditional densities of X",
+     xlab = "X", ylab = "Density")
+lines(conditional_density, col = "red", lwd = 2)
+legend("topright", legend = c("Marginal X", "Conditional X"),
+       col = c("blue", "red"), lwd = 2, bty = "n")
+
+comparison_continuous <- data.frame(
+  Distribution = c("Marginal X", "Conditional X"),
+  Mean = c(mean(X_cont), mean(X_cond)),
+  Variance = c(var(X_cont), var(X_cond))
+)
+knitr::kable(comparison_continuous, digits = 4,
+             caption = "Comparison of the two distributions of X")
+```
+
+## d. Interpretation
+
+The conditional distribution is expected to shift to the right and become narrower when Y is restricted to values between 0.5 and 1.5. The sample mean changes from `r round(mean(X_cont), 4)` to `r round(mean(X_cond), 4)`, and the sample variance changes from `r round(var(X_cont), 4)` to `r round(var(X_cond), 4)`.
+
+The conditional density at an exact value of Y is defined by
+
+$$f_{X\mid Y}(x\mid y)=\frac{f_{X,Y}(x,y)}{f_Y(y)}.$$
+
+For this simulation, X given Y = y is normally distributed with mean y and variance 1. The red density curve estimates the distribution over the selected interval of Y, rather than at an exact value. The change from the marginal distribution shows that X and Y are dependent.
+
+# Conclusion
+
+The simulation demonstrates that independent random variables satisfy the factorization criterion and that their means and variances can be added when forming a sum. The discrete example shows that conditioning on an independent variable does not change the theoretical distribution. In contrast, the continuous example shows how conditioning on a dependent variable can change the mean and spread of a distribution.
