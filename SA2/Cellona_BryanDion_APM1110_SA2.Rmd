@@ -1,0 +1,983 @@
+---
+output:
+  pdf_document:
+    latex_engine: pdflatex
+    fig_caption: true
+    number_sections: false
+    highlight: tango
+fontsize: 11pt
+papersize: letter
+colorlinks: true
+linkcolor: sea
+urlcolor: sea
+geometry: [top=0.85in, bottom=0.82in, left=0.88in, right=0.88in]
+params:
+  student_name: "Cellona, Bryan Dion J."
+  submission_date: "December 7, 2026"
+header-includes:
+  - \usepackage{booktabs,float,fancyhdr,xcolor}
+  - \definecolor{sea}{HTML}{155B60}
+  - \definecolor{ink}{HTML}{253944}
+  - \pagestyle{fancy}
+  - \fancyhf{}
+  - \fancyhead[L]{\small\sffamily\color{sea} APM1110 \enspace - \enspace Probability and Probability Distributions}
+  - \fancyhead[R]{\small\sffamily Summative Assessment 2}
+  - \fancyfoot[C]{\small\sffamily\thepage}
+  - \setlength{\headheight}{15pt}
+  - \setcounter{tocdepth}{2}
+  - \setlength{\intextsep}{8pt plus 2pt minus 1pt}
+  - \setlength{\abovecaptionskip}{5pt}
+  - \raggedbottom
+  - \AtBeginEnvironment{Highlighting}{\footnotesize}
+---
+
+```{r setup, include=FALSE}
+library(knitr)
+library(rmarkdown)
+in_report <- isTRUE(getOption("knitr.in.progress"))
+if (in_report) {
+  opts_chunk$set(echo = FALSE, warning = TRUE, message = FALSE,
+                 error = FALSE, fig.width = 7.0, fig.height = 3.1,
+                 fig.align = "center", fig.pos = "H", dev = "pdf",
+                 results = "asis", cache = FALSE)
+}
+options(width = 78)
+# Independent runs of the report and script use the same RNG sequence.
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+set.seed(123)
+cover_text <- function(s) {
+  chars <- strsplit(s, "", fixed = TRUE)[[1]]
+  key <- c("\\", "{", "}", "#", "$", "%", "&", "_", "~", "^")
+  esc <- c("\\textbackslash{}", "\\{", "\\}", "\\#", "\\$", "\\%",
+           "\\&", "\\_", "\\textasciitilde{}", "\\textasciicircum{}")
+  i <- match(chars, key)
+  chars[!is.na(i)] <- esc[i[!is.na(i)]]
+  paste0(chars, collapse = "")
+}
+f <- function(x, digits = 4) formatC(x, format = "f", digits = digits)
+popvar <- function(x) mean((x - mean(x))^2)
+skew <- function(x) mean((x - mean(x))^3) / popvar(x)^(3/2)
+equal <- function(a, b, tol = 1e-10) {
+  isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
+}
+show_table <- function(x, title, digits = 4, rows = FALSE) {
+  if (in_report) {
+    if (inherits(x, "table")) x <- unclass(x)
+    x <- as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE)
+    numeric_col <- vapply(x, is.numeric, logical(1))
+    for (j in which(numeric_col)) {
+      if (!is.integer(x[[j]])) x[[j]] <- f(x[[j]], digits)
+    }
+    tab <- kable(x, format = "latex", caption = title, label = NA,
+                 position = "H",
+                 booktabs = TRUE, row.names = rows, linesep = "",
+                 align = ifelse(numeric_col, "r", "l"))
+    cat("\n", tab, "\n\n", sep = "")
+  } else {
+    cat("\n", title, "\n", sep = "")
+    print(x, digits = 7)
+  }
+}
+teal <- "#1D6B70"
+rust <- "#AB582D"
+slate <- "#485E79"
+pal <- c("#ADD3CC", "#44968D", "#204D5C")
+style <- function(rows = 1, cols = 1) {
+  par(mfrow = c(rows, cols), mar = c(3.5, 3.7, 2.1, 0.8),
+      mgp = c(2.15, 0.65, 0), las = 1, bty = "l",
+      tcl = -0.25, cex = 0.88, cex.main = 1.05, font.main = 2,
+      col.main = "#24414A", col.axis = "#324B54")
+}
+if (!in_report) {
+  pdf("APM1110_Abalone_Figures.pdf", width = 8.2, height = 4.8)
+}
+```
+
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{0.55in}
+{\sffamily\bfseries\large\color{sea} APM1110 \enspace / \enspace SUMMATIVE ASSESSMENT 2\par}
+\vspace{0.32in}
+{\Huge\bfseries\color{ink} Real-World Applications of\\[3pt] Probability Distributions\par}
+\vspace{0.22in}
+\vspace{0.27in}
+{\color{sea}\rule{\linewidth}{1.1pt}}
+\vspace{0.20in}
+
+A probability analysis of 4,177 observed abalones, with independent resampling from their empirical distributions.
+
+\vfill
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}ll}
+\textbf{Student name} & `r cover_text(params$student_name)`\\
+\textbf{Submission date} & `r cover_text(params$submission_date)`\\
+\end{tabular}
+
+\vspace{0.45in}
+{\sffamily Probability and Probability Distributions \par}
+\end{titlepage}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+# Introduction and methodology
+
+How much information does shell length give about whole weight? What changes if two tissue weights come from different abalones? These questions require different probability models. Selecting one specimen preserves its measurements as a pair. Selecting each tissue weight separately gives a second distribution whose marginals are the same but whose dependence structure is different. Shell-ring counts then provide a discrete population in which to study repeated sampling.
+
+The records come from a study of blacklip abalone (*Haliotis rubra*) from the north coast of Tasmania and the islands of Bass Strait. The Marine Research Laboratories at Taroona held the original data. Sam Waugh donated the machine-learning version to UCI in 1995. Its predictive task was to estimate the ring count from measurements that are easier to obtain than sectioning and examining a shell. UCI gives rings plus 1.5 as an estimate of age in years (Nash et al., 1994a, 1994b).
+
+**Reference population.** A random draw in Parts I--V selects one of the $N=4{,}177$ released records with probability $1/N$. An empirical probability is the fraction of records satisfying an event. A theoretical result follows from a stated model or identity. A simulation estimates a probability or moment by repeated pseudo-random draws. Reported values are rounded after the calculations.
+
+**Units.** UCI reports millimetres and grams as the original units and says it divided all continuous values by 200 before release. One released length unit (LU) represents 200 mm and one released weight unit (WU) represents 200 g. The report uses the released numbers for every calculation. For example, $X$ denotes mass measured in WU, and $\ln(1+X)$ uses this numerical value. Changing the weight unit inside the logarithm would change the transformation. Ring counts and sex codes retain their original scales.
+
+**Variance convention.** For a finite empirical population $v_1,\ldots,v_N$,
+\[
+  \mu_v=\frac{1}{N}\sum_i v_i,\qquad
+  \sigma_v^2=\frac{1}{N}\sum_i(v_i-\mu_v)^2
+             =\frac{N-1}{N}\,\mathrm{var}_{\mathrm R}(v).
+\]
+R's `var()` divides by $N-1$. The report uses the $N$ denominator for every empirical probability distribution, including each sex group. A reported simulation variance is the variance of the equally weighted simulated values, with denominator equal to the number of draws or repetitions. Standard deviation is the positive square root of variance.
+
+**Organization.** Parts I--V follow the assessment's 10, 20, 20, 25, and 20 point allocation. Part VI covers the remaining 5 points, including limitations, references, verification, and instructions for reproducing the analysis. Probability definitions and the limit theorems follow Blitzstein and Hwang (2019).
+
+\clearpage
+
+# Part I. Dataset exploration and preparation (10 points)
+
+## Variables and import
+
+Let $i$ be a uniformly selected record. Write $S=S_i$ for its recorded sex class, $L=L_i$ for shell length, $X=X_i$ for whole weight, and $R=R_i$ for its ring count. Rounding gives the continuous measurements discrete empirical support.
+
+```{r import}
+data_file <- file.path("data", "abalone.data")
+source_url <- "https://archive.ics.uci.edu/static/public/1/abalone.zip"
+if (!file.exists(data_file)) {
+  dir.create(dirname(data_file), recursive = TRUE, showWarnings = FALSE)
+  archive <- tempfile(fileext = ".zip")
+  download.file(source_url, archive, mode = "wb", quiet = TRUE)
+  unzip(archive, files = "abalone.data", exdir = dirname(data_file))
+  unlink(archive)
+}
+# Verify the original unmodified UCI data member before parsing.
+expected_md5 <- "a769fd0119787cac09158fe08971e480"
+stopifnot(unname(tools::md5sum(data_file)) == expected_md5)
+fields <- c("Sex", "Length", "Diameter", "Height", "Whole_weight",
+            "Shucked_weight", "Viscera_weight", "Shell_weight", "Rings")
+# Read tokens first to audit numeric/integer conversion and sex labels.
+raw <- read.csv(data_file, header = FALSE, col.names = fields,
+                colClasses = "character", na.strings = c("", "NA", "?"),
+                strip.white = TRUE)
+N <- nrow(raw)
+d <- raw
+d[-1] <- lapply(raw[-1], as.numeric)
+bad_numeric <- sum(is.na(d[-1]) & !is.na(raw[-1]))
+bad_ring <- sum(d$Rings != trunc(d$Rings), na.rm = TRUE)
+bad_sex <- sum(!is.na(raw$Sex) & !raw$Sex %in% c("M", "F", "I"))
+stopifnot(N == 4177L, ncol(raw) == 9L, !anyNA(d), bad_numeric == 0,
+          bad_ring == 0, bad_sex == 0,
+          all(vapply(d[-1], function(v) all(is.finite(v)), logical(1))))
+d$Rings <- as.integer(d$Rings)
+d$Sex <- factor(raw$Sex, levels = c("M", "F", "I"),
+                labels = c("Male", "Female", "Infant"))
+L <- d$Length
+X <- d$Whole_weight
+Rings <- d$Rings
+S <- d$Sex
+A <- d$Shucked_weight
+B <- d$Viscera_weight
+vnames <- gsub("_", " ", fields[-1], fixed = TRUE)
+```
+
+```{r dictionary}
+dictionary <- data.frame(
+  Variable = c("Sex (S)", "Length (L)", "Diameter", "Height",
+               "Whole weight (X)", "Shucked weight (A)",
+               "Viscera weight (B)", "Shell weight", "Rings (R)"),
+  Meaning = c("Male, female, or infant", "Longest shell dimension",
+              "Shell width perpendicular to length", "Height with meat inside",
+              "Mass of intact abalone", "Mass of shucked meat",
+              "Gut mass after bleeding", "Mass of dried shell",
+              "Growth rings counted on shell"),
+  Unit = c("Class", rep("LU", 3), rep("WU", 4), "Rings"),
+  Scale = c("Categorical, nominal", rep("Continuous, ratio", 7),
+            "Discrete, ratio"))
+show_table(dictionary, "Data dictionary for the nine released fields.")
+```
+
+The headerless file has eight predictors and one target. The import verifies its checksum, preserves row order, validates numeric types, and decodes the recorded classes. The infant class identifies immature specimens.
+
+## Data-quality audit
+
+```{r audit}
+nums <- d[-1]
+iqr_flag <- function(v) {
+  q <- quantile(v, c(0.25, 0.75), names = FALSE, type = 7)
+  v < q[1] - 1.5 * diff(q) | v > q[2] + 1.5 * diff(q)
+}
+flags <- sapply(nums, iqr_flag)
+components <- d[c("Shucked_weight", "Viscera_weight", "Shell_weight")]
+tol_mass <- 1e-10
+any_over <- apply(components, 1, max) > X + tol_mass
+sum_over <- rowSums(components) > X + tol_mass
+audit <- data.frame(
+  Check = c("Missing cells", "Duplicate full rows beyond first occurrence",
+            "Failed numeric or integer conversions", "Unknown sex codes",
+            "Negative numeric entries", "Zero shell heights",
+            "Diameter greater than length", "Height greater than diameter",
+            "Any single component heavier than whole",
+            "Three component masses sum above whole",
+            "Records outside any 1.5-IQR fence"),
+  Count = c(sum(is.na(d)), sum(duplicated(d)), bad_numeric + bad_ring,
+            bad_sex, sum(nums < 0), sum(d$Height == 0),
+            sum(d$Diameter > L), sum(d$Height > d$Diameter),
+            sum(any_over), sum(sum_over), sum(rowSums(flags) > 0)))
+show_table(audit, "Checks on released records. Flag counts may overlap.", 0)
+```
+
+Zero heights and components heavier than the whole are physically suspect. Measurement, rounding, or transcription could contribute to the discrepancies. UCI supplies no specimen-level corrections. All `r N` records were retained. A height anomaly alone gives no reason to discard a ring count, and an extreme value can be genuine. The audit found no duplicate full rows.
+
+\clearpage
+
+## Descriptive statistics and visual evidence
+
+```{r descriptive}
+stats_row <- function(v) {
+  q <- unname(quantile(v, c(0.25, 0.5, 0.75), type = 7))
+  c(Mean = mean(v), Median = q[2], Var = popvar(v), SD = sqrt(popvar(v)),
+    Min = min(v), Q1 = q[1], Q3 = q[3], Max = max(v), IQR = q[3] - q[1])
+}
+description <- as.data.frame(t(vapply(nums, stats_row, numeric(9))))
+description <- cbind(Variable = vnames, description)
+show_table(description[c("Variable", "Mean", "Median", "Var", "SD")],
+           "Empirical centers and spreads. Variances use squared units.")
+ranges <- description[c("Variable", "Min", "Q1", "Q3", "Max", "IQR")]
+ranges$Flagged <- as.integer(colSums(flags))
+show_table(ranges, "Ranges, quartiles, and counts beyond Tukey fences.")
+sex_counts <- table(S)
+show_table(data.frame(Group = names(sex_counts), Count = as.integer(sex_counts),
+                      Probability = as.numeric(sex_counts) / N),
+           "Frequency distribution of the recorded sex and maturity classes.")
+```
+
+Quartiles use R's type 7 linear interpolation. The middle half of whole weights lies between `r f(quantile(X,.25))` and `r f(quantile(X,.75))` WU, a span of `r f(IQR(X))` WU. The mean is `r f(mean(X))` WU, or `r f(200*mean(X),2)` g. At least half of all ring counts are at or below `r median(Rings)`, while the maximum is `r max(Rings)`. The longer upper tail helps explain why mean ring count exceeds its median. The `r sum(flags[,"Rings"])` observations with ring counts outside the fences remain part of the empirical distribution.
+
+```{r exploratory-figure, fig.height=5.0, fig.cap="Recorded classes, ring counts, whole weights, and paired size measurements. Each scatterplot point represents one specimen; shading reveals overlap."}
+style(2, 2)
+barplot(sex_counts, col = pal, border = NA, ylab = "Specimens",
+        xlab = "Recorded class", main = "Recorded classes")
+hr <- seq(min(Rings) - 0.5, max(Rings) + 0.5, by = 1)
+hist(Rings, breaks = hr, col = pal[2], border = "white", xlab = "Rings",
+     ylab = "Specimens", main = "Shell-ring counts")
+boxplot(X ~ S, col = pal, outline = TRUE, pch = 1, cex = 0.45,
+        xlab = "Recorded class", ylab = "Whole weight (WU)",
+        main = "Whole weight by class")
+plot(L, X, pch = 16, cex = 0.45, col = adjustcolor(teal, 0.24),
+     xlab = "Shell length (LU)", ylab = "Whole weight (WU)",
+     main = "Length and whole weight")
+```
+
+The male class is the largest. The infant boxplot has a lower median and the groups overlap. The scatterplot climbs and broadens at larger lengths, suggesting that length helps predict a range of weights. Part III measures this pattern with joint probabilities.
+
+
+\clearpage
+
+# Part II. Functions of random variables (20 points)
+
+## Empirical law and the transformed CDF
+
+Select one released record uniformly. Let $X$ be its whole weight in WU, and put $Y=\ln(1+X)$. If $u$ is a distinct recorded weight and $n_u$ its frequency, then
+\[
+ \widehat p_X(u)=n_u/N,\qquad
+ \widehat F_X(x)=\sum_{u\le x}n_u/N
+               =N^{-1}\sum_{i=1}^N \mathbf1\{x_i\le x\}.
+\]
+The mass is zero off the observed support. The ECDF is right-continuous and jumps by $n_u/N$ at each observed weight.
+
+```{r empirical-law, echo=1:3}
+support <- sort(unique(X))
+counts <- tabulate(match(X, support), nbins = length(support))
+weight_law <- data.frame(Weight = support, Frequency = counts,
+                         Mass = counts / N, CDF = cumsum(counts) / N)
+Fx <- ecdf(X)
+Y <- log1p(X)
+Fy <- ecdf(Y)
+midpoints <- head(support, -1) + diff(support) / 2
+y_check <- c(-1, 0, log1p(midpoints), log1p(max(X)) + 1)
+stopifnot(equal(Fx(support), weight_law$CDF), equal(sum(weight_law$Mass), 1),
+          equal(Fy(y_check), Fx(expm1(y_check))))
+at <- unique(c(1L, 2L, match(median(X), support), length(support)))
+show_table(weight_law[at, ], "Selected atoms from the complete empirical law.")
+```
+
+The `r length(support)` distinct weights generate the full `weight_law` table in R. At the median weight, `r sum(X <= median(X))` of `r N` records are at or below `r f(median(X))` WU, so $\widehat F_X(`r f(median(X))`)=`r f(Fx(median(X)))`$. Ties enter the CDF together.
+
+Because $X\ge0$, $Y$ is nonnegative. For $y\ge0$, the exponential function is increasing, so each step preserves the inequality:
+\[
+\begin{aligned}
+ F_Y(y)&=P(Y\le y)=P(\ln(1+X)\le y)\\
+       &=P(1+X\le e^y)=P(X\le e^y-1)=F_X(e^y-1).
+\end{aligned}
+\]
+For $y<0$, $F_Y(y)=0$ because no transformed observation is negative. The same derivation holds for the empirical CDF. Each original atom keeps its probability and moves to $\ln(1+u)$. The first jump occurs at $\ln(1+`r f(min(X))`)\approx `r f(min(Y),6)`$, and the last occurs at $\ln(1+`r f(max(X))`)\approx `r f(max(Y),6)`$. The code checks the inverse relation between all adjacent support points and outside the support.
+
+The transformation accommodates zero. Its slope $1/(1+x)$ decreases as $x$ rises, compressing large differences more strongly. This is useful when comparing the right tail with the center.
+
+\clearpage
+
+## LOTUS, moments, and variation
+
+```{r moments, echo=3:8}
+p <- weight_law$Mass
+u <- weight_law$Weight
+mu_x <- sum(u * p)
+mu_y <- sum(log1p(u) * p)
+m2_x <- sum(u^2 * p)
+m2_y <- sum(log1p(u)^2 * p)
+vx <- sum((u - mu_x)^2 * p)
+vy <- sum((log1p(u) - mu_y)^2 * p)
+stopifnot(equal(mu_x, mean(X)), equal(mu_y, mean(Y)),
+          equal(m2_x, mean(X^2)), equal(vx, m2_x - mu_x^2),
+          equal(vy, m2_y - mu_y^2), equal(vx, popvar(X)),
+          equal(vy, popvar(Y)), equal(vx, (N-1) / N * var(X)))
+shape <- rbind("X, whole weight" = c(mean(X), median(X), sqrt(vx),
+                                       IQR(X), skew(X)),
+               "Y, log(1 + X)" = c(mean(Y), median(Y), sqrt(vy),
+                                     IQR(Y), skew(Y)))
+if (!in_report) {
+  print(c(EX = mu_x, EY = mu_y, EX2 = m2_x, EY2 = m2_y,
+          VarX = vx, VarY = vy))
+}
+colnames(shape) <- c("Mean", "Median", "SD", "IQR", "Skewness")
+show_table(shape, "Location, spread, and third standardized moment.", rows = TRUE)
+```
+
+For any function $h$ on this finite support, LOTUS gives $E[h(X)]=\sum_u h(u)\widehat p_X(u)$. Substituting $h(u)=u$, $\ln(1+u)$, and $u^2$ gives
+\[
+\begin{aligned}
+ E[X]&=\frac{\sum_i x_i}{N}=\frac{`r f(sum(X))`}{`r N`}=`r f(mu_x)`\ \text{WU},\\
+ E[g(X)]&=\frac{\sum_i\ln(1+x_i)}{N}
+       =\frac{`r f(sum(Y))`}{`r N`}=`r f(mu_y)`,\\
+ E[X^2]&=\frac{\sum_i x_i^2}{N}=\frac{`r f(sum(X^2))`}{`r N`}
+       =`r f(m2_x)`\ \text{WU}^2.
+\end{aligned}
+\]
+Thus `r f(mu_x)` WU is the expected mass of a randomly chosen record. The expected log-weight is the average of individual log-weights. Concavity explains why it is below $\ln(1+E[X])=`r f(log1p(mu_x))`$. The second raw moment weights large measurements more heavily and supplies the first term of the variance.
+
+Expanding $E[(X-\mu_X)^2]$ gives $E[X^2]-2\mu_X E[X]+\mu_X^2=E[X^2]-\mu_X^2$. Applying the same identity to $Y$ gives
+\[
+\begin{aligned}
+ \operatorname{Var}(X)&=`r f(m2_x,6)`-(`r f(mu_x,6)`)^2
+                         \approx `r f(vx)`\ \text{WU}^2,\\
+ E[Y^2]&=\frac{`r f(sum(Y^2))`}{`r N`}=`r f(m2_y,6)`,\\
+ \operatorname{Var}(Y)&=`r f(m2_y,6)`-(`r f(mu_y,6)`)^2
+                         \approx `r f(vy)` .
+\end{aligned}
+\]
+Typical spread about the mean is `r f(sqrt(vx))` WU for $X$ and `r f(sqrt(vy))` on the log scale. These values express spread on their respective scales. The change in standardized skewness, from `r f(skew(X))` to `r f(skew(Y))`, shows that the positive skew has largely disappeared. The transformed distribution has slight negative skew.
+
+\clearpage
+
+## Moment generating function
+
+The empirical law has finite support, so its MGF exists for every finite real $t$. For $t$ expressed per WU,
+\[
+ \widehat M_X(t)=\sum_u e^{tu}\widehat p_X(u)
+      =\frac{1}{N}\sum_i e^{tx_i}.
+\]
+At $t=0.2$, the substitution gives $\widehat M_X(0.2)=
+`r f(sum(exp(.2*X)))`/`r N`=`r f(mean(exp(.2*X)))`$. Positive $t$ gives high weights greater influence. Negative $t$ discounts them.
+
+```{r mgf, echo=1:3}
+mgf <- function(v, t) mean(exp(t * v))
+t_grid <- c(-0.2, -0.1, 0, 0.1, 0.2)
+mx_grid <- vapply(t_grid, function(t) mgf(X, t), numeric(1))
+show_table(data.frame(t = t_grid, MGF = mx_grid),
+           "Whole-weight empirical MGF at five arguments.")
+# Check analytic derivatives against central finite differences.
+h <- 1e-4
+m0 <- mgf(X, 0)
+d1 <- (mgf(X, h) - mgf(X, -h)) / (2 * h)
+d2 <- (mgf(X, h) - 2 * m0 + mgf(X, -h)) / h^2
+mgf_check <- data.frame(
+  Quantity = c("MGF at zero", "First derivative", "Second derivative",
+               "Variance from derivatives"),
+  Analytic = c(1, sum(u * p), sum(u^2 * p), m2_x - mu_x^2),
+  Numerical = c(m0, d1, d2, d2 - d1^2))
+stopifnot(equal(m0, 1), equal(d1, mu_x, 1e-6), equal(d2, m2_x, 1e-6),
+          equal(d2 - d1^2, vx, 1e-6))
+show_table(mgf_check, "Derivative identities and an independent numerical check.")
+```
+
+Differentiating each term of this finite sum gives
+\[
+ \widehat M'_X(t)=N^{-1}\sum_ix_i e^{tx_i},\qquad
+ \widehat M''_X(t)=N^{-1}\sum_i x_i^2 e^{tx_i}.
+\]
+Setting $t=0$ makes every exponential one. Hence $\widehat M_X(0)=N/N=1$,
+$\widehat M'_X(0)=E[X]=`r f(mu_x)`$, and $\widehat M''_X(0)=E[X^2]=`r f(m2_x)`$. Subtracting the squared first derivative from the second gives `r f(vx)` WU$^2$. The numerical check uses $h=10^{-4}$ and the central differences $[M(h)-M(-h)]/(2h)$ and $[M(h)-2M(0)+M(-h)]/h^2$, respectively.
+
+\clearpage
+
+## Comparing the two distributions
+
+```{r transformation-figure, fig.height=5.0, fig.cap="Histograms and kernel density estimates (top) and empirical CDFs (bottom). Panel axes show the respective measurement scales. The dashed vertical lines mark the medians."}
+style(2, 2)
+values <- list(X, Y)
+labels <- c("Whole weight (WU)", "log(1 + whole weight in WU)")
+titles <- c("Original", "Log-transformed")
+for (j in 1:2) {
+  v <- values[[j]]
+  sm <- density(v, from = min(v), to = max(v))
+  hv <- hist(v, breaks = 30, plot = FALSE)
+  plot(hv, freq = FALSE, col = pal[1], border = "white",
+       ylim = c(0, 1.1 * max(hv$density, sm$y)), main = titles[j],
+       xlab = labels[j], ylab = "Density")
+  lines(sm, col = teal, lwd = 2)
+  abline(v = median(v), col = rust, lty = 2)
+}
+for (j in 1:2) {
+  v <- values[[j]]
+  plot(ecdf(v), verticals = TRUE, do.points = FALSE, col = teal,
+       main = paste(titles[j], "ECDF"), xlab = labels[j],
+       ylab = "Cumulative probability")
+  abline(v = median(v), col = rust, lty = 2)
+}
+```
+
+The upper tail occupies less horizontal space after the transformation. The IQR changes from `r f(IQR(X))` WU to `r f(IQR(Y))` log units. Both the median and the order of observations follow the increasing transformation. For example, the upper quartile moves from `r f(quantile(X,.75))` WU to `r f(quantile(Y,.75))` on the log scale. Kernel curves summarize shape between recorded points. The ECDF panels give exact cumulative probabilities at the observed precision.
+
+\clearpage
+
+# Part III. Joint and marginal distributions (20 points)
+
+## Tertile boundaries and tied observations
+
+Define $C_L$ and $C_W$ as ordered categories of shell length and whole weight. For a sorted variable $v_{(1)},\ldots,v_{(N)}$, type 7 uses $h=1+(N-1)p$, $j=\lfloor h\rfloor$, and $q_p=(1-h+j)v_{(j)}+(h-j)v_{(j+1)}$ for the two interior quantiles. Here $h=`r 1+(N-1)/3`$ and $`r 1+2*(N-1)/3`$, so both cutoffs are observed order statistics.
+
+```{r joint-law}
+tertiles <- function(v) {
+  unname(quantile(v, c(1/3, 2/3), type = 7))
+}
+ql <- tertiles(L)
+qw <- tertiles(X)
+levels3 <- c("Low", "Medium", "High")
+category <- function(v, q) {
+  cut(v, breaks = c(-Inf, q, Inf), labels = levels3, right = TRUE)
+}
+CL <- category(L, ql)
+CW <- category(X, qw)
+```
+
+```{r joint-probabilities, echo=1:4}
+freq <- table(Length = CL, Weight = CW)
+joint <- freq / N
+pl <- rowSums(joint)
+pw <- colSums(joint)
+stopifnot(sum(freq) == N, equal(sum(joint), 1),
+          equal(sum(pl), 1), equal(sum(pw), 1),
+          equal(pl, as.numeric(table(CL)) / N),
+          equal(pw, as.numeric(table(CW)) / N))
+bounds <- data.frame(Measurement = c("Length (LU)", "Whole weight (WU)"),
+                     Lower = c(ql[1], qw[1]), Upper = c(ql[2], qw[2]))
+show_table(bounds, "Lower and upper tertile cutoffs.")
+show_table(as.matrix(freq), "Joint frequencies. Rows are length; columns are weight.",
+           digits = 0, rows = TRUE)
+joint_margins <- rbind(cbind(joint, Marginal = pl), Marginal = c(pw, 1))
+show_table(joint_margins, "Empirical joint PMF and its two marginal distributions.",
+           rows = TRUE)
+```
+
+Low includes values up to and including the lower cutoff. Medium contains values strictly above the lower cutoff and up to and including the upper one. High contains values strictly above the upper cutoff. Thus a weight of `r f(qw[1])` WU is low, while `r f(qw[2])` WU is medium. Tied values stay together, so marginal group sizes may differ.
+
+\clearpage
+
+## Joint and marginal probability calculations
+
+For counts $n_{ij}$, $p_{ij}=P(C_L=i,C_W=j)=n_{ij}/N$. For example, the probability of both high length and high weight is
+\[
+ P(L>`r f(ql[2])`,\ X>`r f(qw[2])`)
+ =\frac{n_{\mathrm{high,high}}}{N}=\frac{`r freq[3,3]`}{`r N`}=`r f(joint[3,3])`.
+\]
+Because the cells partition the records, $\sum_i\sum_jp_{ij}=(\sum_{ij}n_{ij})/N=`r sum(freq)`/`r N`=1$. The row sums $p_L(i)=\sum_j p_{ij}$ total `r f(sum(pl))`; the column sums $p_W(j)=\sum_i p_{ij}$ also total `r f(sum(pw))`. In particular $P(C_L=\mathrm{high})=(`r freq[3,1]`+`r freq[3,2]`+`r freq[3,3]`)/`r N`=`r f(pl[3])`$. The matching weight marginal is $P(C_W=\mathrm{high})=(`r freq[1,3]`+`r freq[2,3]`+`r freq[3,3]`)/`r N`=`r f(pw[3])`$.
+
+## Where the joint probability is concentrated
+
+```{r joint-figure, fig.height=3.9, fig.cap="Joint probabilities of simultaneous length and weight categories. Darker cells contain a larger share of all specimens; annotations use unrounded counts divided by the full dataset size."}
+style()
+par(mar = c(3.9, 4.6, 2.2, 1.1))
+shades <- colorRampPalette(c("#F2F6F4", "#8BC0B5", "#17525B"))(101)
+plot.new()
+plot.window(xlim = c(.5, 3.5), ylim = c(.5, 3.5), xaxs = "i", yaxs = "i")
+for (i in 1:3) for (j in 1:3) {
+  share <- joint[i, j] / max(joint)
+  rect(j-.5, i-.5, j+.5, i+.5, col = shades[1 + round(100 * share)],
+       border = "white", lwd = 3)
+  text(j, i, f(joint[i, j]), font = 2, cex = 1.25,
+       col = if (share > .65) "white" else "#19383F")
+}
+axis(1, 1:3, labels = levels3, tick = FALSE)
+axis(2, 1:3, labels = levels3, tick = FALSE)
+title(main = "Probability of each length and weight combination",
+      xlab = "Whole-weight category", ylab = "Length category")
+```
+
+The diagonal contains $`r sum(diag(freq))`/`r N`=`r f(sum(diag(joint)))`$ of all observations. A specimen is usually in the same tertile for length and weight. The two opposite corners together contain `r sum(freq[cbind(c(1,3),c(3,1))])` specimens. Although each marginal alone is close to thirds, the joint distribution concentrates on matching categories. Within-category variation and overlap remain visible in the original scatterplot.
+
+
+\clearpage
+
+# Part IV. Conditional distributions and stochastic independence (25 points)
+
+## A. Whole-weight category given length category (7 points)
+
+Conditioning on length changes the denominator from all `r N` abalones to the number $n_{i+}$ in length category $i$. Since every row total is positive,
+\[
+ P(C_W=j\mid C_L=i)=\frac{p_{ij}}{p_L(i)}
+       =\frac{n_{ij}/N}{n_{i+}/N}=\frac{n_{ij}}{n_{i+}}.
+\]
+
+```{r conditional, echo=1}
+cond <- sweep(joint, 1, pl, "/")
+stopifnot(equal(rowSums(cond), rep(1, 3)),
+          equal(cond, prop.table(freq, margin = 1)))
+show_table(cbind(cond, Sum = rowSums(cond)),
+           "Weight probabilities within each length category.", rows = TRUE)
+```
+
+For a randomly selected long abalone (high length),
+\[
+ P(C_W=\mathrm{high}\mid C_L=\mathrm{high})=
+ \frac{`r freq[3,3]`/`r N`}{`r sum(freq[3,])`/`r N`}
+ =\frac{`r freq[3,3]`}{`r sum(freq[3,])`}=`r f(cond[3,3])`.
+\]
+Each row sums to one because $\sum_j n_{ij}/n_{i+}=n_{i+}/n_{i+}$. The high-weight probability changes from `r f(cond[1,3])` to `r f(cond[2,3])` to `r f(cond[3,3])` as length rises through its three categories. Medium-length animals span several weight classes, with the largest share in medium weight.
+
+```{r conditional-figure, fig.height=3.0, fig.cap="Conditional weight distributions. Each bar represents all specimens in one length category and sums to one."}
+style()
+par(mar = c(3.7, 4.0, 2.0, 5.5), xpd = NA)
+barplot(t(cond), col = pal, border = "white", ylim = c(0, 1),
+        space = 0.35, ylab = "Conditional probability", xlab = "Length category",
+        main = "Weight composition by length", names.arg = levels3)
+legend("topright", inset = c(-.25, 0), legend = levels3, fill = pal,
+       border = NA, bty = "n", cex = .86, title = "Weight")
+```
+
+\clearpage
+
+## B. Whole weight given sex class (6 points)
+
+Given a class $S=s$, each of its $n_s$ original records receives probability $1/n_s$. Its conditional CDF is $\widehat F_{X\mid s}(w)=n_s^{-1}\sum_{i:S_i=s}\mathbf1\{x_i\le w\}$. For this measured continuous variable,
+\[
+ \mu_s=E[X\mid S=s]=\frac{\sum_{i:S_i=s}x_i}{n_s},\qquad
+ \sigma_s^2=\operatorname{Var}(X\mid S=s)
+      =\frac{\sum_{i:S_i=s}(x_i-\mu_s)^2}{n_s}.
+\]
+
+```{r sex-summary}
+by_sex <- split(X, S)
+groups <- data.frame(Class = names(by_sex), N = lengths(by_sex),
+                     Mean = sapply(by_sex, mean),
+                     Variance = sapply(by_sex, popvar))
+groups$SD <- sqrt(groups$Variance)
+stopifnot(sum(groups$N) == N, equal(sum(groups$Mean * groups$N / N), mu_x))
+show_table(groups, "Whole weight by recorded class. Variance is in squared WU.")
+female <- by_sex[["Female"]]
+```
+
+For females, $E[X\mid S=\mathrm{F}]=`r f(sum(female))`/`r length(female)`=`r f(mean(female))`$ WU. Their conditional variance is $`r f(sum((female-mean(female))^2))`/`r length(female)`=`r f(popvar(female))`$ WU$^2$. The female mean exceeds the male mean by `r f(groups$Mean[2]-groups$Mean[1])` WU. Infants have the lowest mean and standard deviation. The adult curves overlap across much of the weight range, so group means alone cannot classify individuals.
+
+```{r sex-figure, fig.height=3.2, fig.cap="Kernel density estimates of whole weight conditional on recorded class. A common bandwidth is used; each estimate is normalized within its class."}
+style()
+bw <- bw.nrd0(X)
+dens_sex <- lapply(by_sex, function(v) density(v, bw = bw, from = 0,
+                                                to = max(X), n = 512))
+cols <- c(slate, rust, teal)
+plot(NA, xlim = c(0, max(X)), ylim = c(0, max(sapply(dens_sex,
+       function(z) max(z$y))) * 1.05), xlab = "Whole weight (WU)",
+     ylab = "Within-class density", main = "Whole weight by recorded class")
+for (i in seq_along(dens_sex)) {
+  lines(dens_sex[[i]], col = cols[i], lty = i, lwd = 2)
+}
+legend("topright", legend = names(by_sex), col = cols, lty = 1:3,
+       lwd = 2, bty = "n")
+```
+
+The curves smooth the rounded measurements; their heights are densities per WU. Gaussian smoothing can extend beyond physically possible values near zero. The table uses unsmoothed observations.
+
+\clearpage
+
+## C. Stochastic independence (6 points)
+
+Independence of the empirical categories would require $p_{ij}=p_L(i)p_W(j)$ in **all nine** cells. Define $d_{ij}=p_{ij}-p_L(i)p_W(j)$. Positive differences identify combinations that occur more often than the product model predicts.
+
+```{r independence, echo=c(1,3)}
+product <- outer(pl, pw)
+dimnames(product) <- dimnames(joint)
+residual <- joint - product
+show_table(as.matrix(joint), "Observed joint probabilities.", rows = TRUE)
+show_table(product, "Joint probabilities implied by independent marginals.",
+           rows = TRUE)
+show_table(as.matrix(residual), "Observed minus independent probabilities.",
+           rows = TRUE)
+stopifnot(equal(sum(product), 1), equal(rowSums(residual), rep(0, 3)),
+          equal(colSums(residual), rep(0, 3)), max(abs(residual)) > 1e-10)
+```
+
+For high length and high weight the independent model gives
+$(`r sum(freq[3,])`/`r N`)(`r sum(freq[,3])`/`r N`)=`r f(product[3,3])`$.
+The observed probability is `r f(joint[3,3])`, an excess of `r f(residual[3,3])`. For low length and high weight the independent product is $`r f(pl[1])`\times `r f(pw[3])`\approx `r f(product[1,3])`$, while the observed probability is $`r freq[1,3]`/`r N`=`r f(joint[1,3])`$. This deficit and the diagonal excesses show exactly where the product model fails.
+
+The categorized variables are dependent in the released empirical population. The pattern gives strong descriptive evidence of a size--weight association. Extending it to all Tasmanian abalones would require information about specimen selection and independence across collection sites or occasions. The empirical claim follows directly from the nine probabilities and requires no sampling-model assumption.
+
+\clearpage
+
+## D. Sums of independent random variables (6 points)
+
+Let $A$ be shucked weight and $B$ be viscera weight, both in WU. For the **paired law**, one row index $I$ supplies $A_I+B_I$. For the **independent law**, two independent uniform indices $I,J$ supply $Z=A_I+B_J$. Each of the $N^2$ possible index pairs has probability $1/N^2$, including pairs with $I=J$.
+
+```{r independent-sums, echo=1:6}
+draws <- 10000L
+# Two distinct sampling operations implement the empirical product law.
+a_draw <- sample(A, draws, replace = TRUE)
+b_draw <- sample(B, draws, replace = TRUE)
+z_ind <- a_draw + b_draw
+z_pair <- A + B
+cov_ab <- mean((A - mean(A)) * (B - mean(B)))
+ind_var <- popvar(A) + popvar(B)
+pair_var <- ind_var + 2 * cov_ab
+sum_stats <- data.frame(
+  Distribution = c("Paired records (empirical)", "Independent (exact)",
+                   "Independent (simulation)"),
+  Mean = c(mean(z_pair), mean(A) + mean(B), mean(z_ind)),
+  Variance = c(popvar(z_pair), ind_var, popvar(z_ind)))
+sum_stats$SD <- sqrt(sum_stats$Variance)
+stopifnot(equal(popvar(z_pair), pair_var),
+          equal(mean(z_pair), mean(A) + mean(B)))
+show_table(sum_stats, "Mean (WU), variance (squared WU), and SD (WU) of sums.")
+```
+
+Expanding the centered square gives
+\[
+\begin{aligned}
+ \operatorname{Var}(A+B)
+ &=E\!\left[\big((A-\mu_A)+(B-\mu_B)\big)^2\right]\\
+ &=\operatorname{Var}(A)+\operatorname{Var}(B)+2\operatorname{Cov}(A,B).
+\end{aligned}
+\]
+Both exact means equal $`r f(mean(A))`+`r f(mean(B))`\approx `r f(mean(z_pair))`$ WU by linearity. Under independent pairing, $E[AB]=E[A]E[B]$ and covariance vanishes. The exact independent variance is $`r f(popvar(A),6)`+`r f(popvar(B),6)`\approx`r f(ind_var)`$ WU$^2$. In the original pairs $\operatorname{Cov}(A,B)=`r f(cov_ab,6)`$ WU$^2$, giving $`r f(ind_var,6)`+2(`r f(cov_ab,6)`)\approx `r f(pair_var)`$ WU$^2$. Large amounts of meat and viscera tend to belong to the same specimen. That pairing makes the sum more variable, while leaving the expected sum unchanged.
+
+For independent indices the MGF factors:
+\[
+ M_Z(t)=\frac{1}{N^2}\sum_{i,j} e^{t(a_i+b_j)}
+ =\left(\frac{1}{N}\sum_i e^{ta_i}\right)
+  \left(\frac{1}{N}\sum_j e^{tb_j}\right)=M_A(t)M_B(t).
+\]
+The corresponding paired MGF averages $e^{t(a_i+b_i)}$ over just the original $N$ index pairs.
+
+\clearpage
+
+### Comparing the exact law, paired data, and simulation
+
+```{r sum-mgf}
+sum_mgf <- data.frame(
+  t = t_grid,
+  Product = vapply(t_grid, function(t) mgf(A, t) * mgf(B, t), numeric(1)),
+  Simulated = vapply(t_grid, function(t) mgf(z_ind, t), numeric(1)),
+  Paired = vapply(t_grid, function(t) mgf(z_pair, t), numeric(1)))
+show_table(sum_mgf, "Exact product MGF, independent simulated MGF, and paired MGF.",
+           digits = 6)
+```
+
+At $t=0.2$, $M_A(t)M_B(t)=`r f(mgf(A,.2),6)`\times `r f(mgf(B,.2),6)`\approx `r f(tail(sum_mgf$Product,1),6)`$. The simulated MGF is `r f(tail(sum_mgf$Simulated,1),6)`, subject to random sampling error. The observed paired MGF is `r f(tail(sum_mgf$Paired,1),6)`. At zero all three equal one exactly, which by itself cannot distinguish dependence from independence.
+
+```{r sums-figure, fig.height=4.75, fig.cap="Original paired sums and independently resampled sums. Histograms use identical bins and density scales; the lower panel compares smoothed densities on one axis."}
+style(2, 2)
+layout(matrix(c(1, 2, 3, 3), nrow = 2, byrow = TRUE))
+limits <- range(c(0, z_pair, z_ind))
+br <- pretty(limits, n = 30)
+hp <- hist(z_pair, breaks = br, plot = FALSE)
+hi <- hist(z_ind, breaks = br, plot = FALSE)
+top <- max(hp$density, hi$density) * 1.07
+for (j in 1:2) {
+  hv <- list(hp, hi)[[j]]
+  plot(hv, freq = FALSE, xlim = range(br), ylim = c(0, top),
+       col = c(pal[2], "#D8A27C")[j], border = "white",
+       xlab = "Sum of weights (WU)", ylab = "Density",
+       main = c("Original pairs", "Independent draws")[j])
+}
+both_bw <- bw.nrd0(c(z_pair, z_ind))
+dp <- density(z_pair, bw = both_bw, from = 0, to = max(br))
+di <- density(z_ind, bw = both_bw, from = 0, to = max(br))
+plot(dp, main = "Density comparison", xlab = "Sum of weights (WU)",
+     ylab = "Density", ylim = c(0, max(dp$y, di$y)*1.07), col = teal, lwd = 2)
+lines(di, col = rust, lwd = 2, lty = 2)
+legend("topright", c("Paired", "Independent"), col = c(teal, rust),
+       lty = 1:2, lwd = 2, bty = "n")
+```
+
+Independent draws frequently combine a larger component with a smaller one. More sums then collect around the center, and the simulated SD of `r f(sqrt(popvar(z_ind)))` WU is close to the exact independent SD of `r f(sqrt(ind_var))` WU. The paired data have a broader distribution and an SD of `r f(sqrt(pair_var))` WU.
+
+
+\clearpage
+
+# Part V. Limit theorems (20 points)
+
+## A. Markov and Chebyshev bounds (5 points)
+
+Let $R$ denote the shell-ring count of a uniformly selected record. It is a nonnegative integer. Write $\mu=E[R]$ and $\sigma^2=E[(R-\mu)^2]$ for its empirical population moments.
+
+```{r inequalities, echo=4:7}
+mu_r <- mean(Rings)
+v_r <- popvar(Rings)
+sd_r <- sqrt(v_r)
+a <- 15
+k <- 4
+markov_event <- Rings >= a
+cheb_event <- abs(Rings - mu_r) >= k
+bounds_r <- data.frame(
+  Event = c("R at least 15", "Distance from mean at least 4"),
+  Count = c(sum(markov_event), sum(cheb_event)),
+  Empirical = c(mean(markov_event), mean(cheb_event)),
+  Bound = c(mu_r / a, v_r / k^2))
+stopifnot(all(bounds_r$Empirical <= bounds_r$Bound))
+show_table(bounds_r, "Observed event probabilities and their theoretical upper bounds.")
+```
+
+The mean is $\mu=`r sum(Rings)`/`r N`=`r f(mu_r)`$ rings. The variance is $\sigma^2=`r f(sum((Rings-mu_r)^2))`/`r N`=`r f(v_r)`$ rings$^2$.
+
+**Markov.** For $a>0$, $R\ge a\mathbf1\{R\ge a\}$. Taking expectations gives $E[R]\ge aP(R\ge a)$. At $a=15$,
+\[
+ P(R\ge15)\le\frac{`r f(mu_r,6)`}{15}\approx `r f(mu_r/a)`,
+ \qquad \widehat P(R\ge15)=\frac{`r sum(markov_event)`}{`r N`}
+ =`r f(mean(markov_event))`.
+\]
+Thus `r f(100*mean(markov_event),2)`% of released specimens have at least 15 rings. The inequality uses only the mean and nonnegativity.
+
+**Chebyshev.** Apply Markov to the nonnegative variable $(R-\mu)^2$ with threshold $k^2$. Then
+\[
+ P(|R-\mu|\ge k)=P((R-\mu)^2\ge k^2)\le\frac{\sigma^2}{k^2}.
+\]
+Here $k=4$ is measured in rings. For integer counts the event is $R\le `r floor(mu_r-k)`$ or $R\ge `r ceiling(mu_r+k)`$, including both tails. Therefore
+\[
+ P(|R-\mu|\ge4)\le\frac{`r f(v_r,6)`}{16}\approx `r f(v_r/k^2)`,
+ \quad \widehat P(|R-\mu|\ge4)=\frac{`r sum(cheb_event)`}{`r N`}
+ =`r f(mean(cheb_event))`.
+\]
+Both bounds exceed the exact empirical probabilities because many distributions share the same first or second moments. A bound uses only those moment restrictions, while the empirical counts use the full distribution.
+
+\clearpage
+
+## B. Weak Law of Large Numbers (6 points)
+
+For independent draws $R_1,\ldots,R_n$ with replacement from the empirical ring distribution, let $\bar R_n=n^{-1}\sum_i R_i$. Each draw has mean $\mu$ and finite variance $\sigma^2$. Independence eliminates all cross-covariances, so
+\[
+ E[\bar R_n]=\frac{n\mu}{n}=\mu,\qquad
+ \operatorname{Var}(\bar R_n)=\frac{n\sigma^2}{n^2}=\frac{\sigma^2}{n}.
+\]
+For any fixed $\epsilon>0$, Chebyshev gives
+$P(|\bar R_n-\mu|\ge\epsilon)\le\sigma^2/(n\epsilon^2)\to0$.
+This proves the WLLN for the present empirical population.
+
+```{r resampling}
+sizes <- c(10L, 30L, 50L, 100L)
+reps <- 10000L
+epsilon <- 1
+# Each column is a fresh with-replacement sample of n specimens.
+ring_means <- lapply(sizes, function(n) {
+  samples <- matrix(sample(Rings, n * reps, replace = TRUE), nrow = n)
+  colMeans(samples)
+})
+names(ring_means) <- as.character(sizes)
+sampling <- data.frame(
+  n = sizes, Reps = reps,
+  Mean = vapply(ring_means, mean, numeric(1)),
+  Variance = vapply(ring_means, popvar, numeric(1)),
+  SD = vapply(ring_means, function(v) sqrt(popvar(v)), numeric(1)),
+  TheoryVar = v_r / sizes,
+  Pdev = vapply(ring_means, function(v) mean(abs(v-mu_r) >= epsilon),
+                numeric(1)))
+stopifnot(all(lengths(ring_means) == reps))
+show_table(sampling, paste("Sampling distributions. Pdev is the fraction",
+                           "at least one ring from the mean."))
+```
+
+At $n=30$, the theoretical variance is $`r f(v_r,6)`/30=`r f(v_r/30)`$ rings$^2$; the simulation gives `r f(sampling$Variance[2])`. With $\epsilon=1$ ring, $`r sum(abs(ring_means[["10"]]-mu_r)>=epsilon)`/`r reps`$ sample means fall at least one ring from $\mu$ at $n=10$. At $n=100$, this falls to $`r sum(abs(ring_means[["100"]]-mu_r)>=epsilon)`/`r reps`$. The finite simulations illustrate the concentration predicted by the law.
+
+```{r wlln-figure, fig.height=2.8, fig.cap="The distribution of sample means narrows as sample size grows. The solid line marks the empirical population mean; dashed lines mark one ring on either side."}
+style()
+boxplot(ring_means, col = pal[1], border = teal, outline = TRUE,
+        pch = 16, cex = .35, xlab = "Sample size", ylab = "Mean rings",
+        main = "Concentration of sample means")
+abline(h = mu_r, col = rust, lwd = 1.6)
+abline(h = mu_r + c(-epsilon, epsilon), col = slate, lty = 2)
+```
+
+\clearpage
+
+## C. Central Limit Theorem (7 points)
+
+The draws are identically distributed and independent under the resampling design. The reference distribution has bounded support and positive finite variance. Under these conditions the classical CLT gives
+\[
+ Z_n=\frac{\bar R_n-\mu}{\sigma/\sqrt n}
+ \ \xrightarrow{\ d\ }\ \mathcal N(0,1).
+\]
+The standardization uses the known empirical population SD. The same 10,000 means at each $n$ serve both limit-theorem analyses.
+
+```{r standardized}
+z_means <- Map(function(v, n) (v - mu_r) / (sd_r / sqrt(n)),
+               ring_means, sizes)
+z_stats <- data.frame(n = sizes,
+  Mean = vapply(z_means, mean, numeric(1)),
+  SD = vapply(z_means, function(z) sqrt(popvar(z)), numeric(1)),
+  Skewness = vapply(z_means, skew, numeric(1)),
+  Within196 = vapply(z_means, function(z) mean(abs(z) <= 1.96), numeric(1)))
+show_table(z_stats, "Standardized means. Within196 is the fraction between -1.96 and 1.96.")
+```
+
+The normal reference has mean zero, SD one, skewness zero, and central probability $\Phi(1.96)-\Phi(-1.96)=`r f(pnorm(1.96)-pnorm(-1.96))`$. The simulated mean and SD describe centering and scale. Skewness and the plots also assess shape. Smaller samples inherit more of the ring distribution's upper tail.
+
+```{r clt-figure, fig.height=4.6, fig.cap="Standardized ring means with the standard normal density (smooth line). Bins are shared across panels. Each density histogram uses 10,000 repetitions."}
+style(2, 2)
+all_z <- unlist(z_means, use.names = FALSE)
+bin_width <- .4
+z_breaks <- seq(floor(min(all_z) / bin_width) * bin_width,
+                ceiling(max(all_z) / bin_width) * bin_width, by = bin_width)
+hz <- lapply(z_means, function(z) hist(z, breaks = z_breaks, plot = FALSE))
+y_top <- max(dnorm(0), vapply(hz, function(h) max(h$density), numeric(1)))
+for (j in seq_along(sizes)) {
+  plot(hz[[j]], freq = FALSE, xlim = range(z_breaks), ylim = c(0, y_top*1.1),
+       xlab = "Standardized mean", ylab = "Density", main = paste("n =", sizes[j]),
+       col = pal[1], border = "white")
+  curve(dnorm(x), add = TRUE, col = rust, lwd = 2)
+}
+```
+
+\clearpage
+
+### Normal Q--Q comparison and a sample-mean probability
+
+```{r qq-figure, fig.height=4.0, fig.cap="Normal Q-Q plots of standardized sample means against theoretical standard normal quantiles. The diagonal is the identity line; deviations at the ends show tail differences."}
+style(2, 2)
+for (j in seq_along(sizes)) {
+  qqnorm(z_means[[j]], pch = 16, cex = .33, col = teal,
+         main = paste("n =", sizes[j]), xlab = "Normal quantile",
+         ylab = "Simulated quantile")
+  abline(0, 1, col = rust, lwd = 1.5)
+}
+```
+
+The small-$n$ Q--Q plot shows steps because integer-valued ring counts give a lattice of possible means. The points generally follow the diagonal more closely through the center as $n$ rises. The sparsely sampled extreme tails can still depart from the line.
+
+```{r clt-tail}
+n_tail <- 30L
+threshold <- 10.5
+se30 <- sd_r / sqrt(n_tail)
+z_cut <- (threshold - mu_r) / se30
+normal_tail <- pnorm(z_cut, lower.tail = FALSE)
+hits <- sum(ring_means[["30"]] >= threshold)
+sim_tail <- hits / reps
+mcse <- sqrt(sim_tail * (1 - sim_tail) / reps)
+# Exact reference by addition of one integer count at a time.
+ring_mass <- tabulate(Rings + 1L, nbins = max(Rings) + 1L) / N
+support_r <- which(ring_mass > 0) - 1L
+sum_mass <- 1
+for (step in seq_len(n_tail)) {
+  next_mass <- numeric(length(sum_mass) + max(Rings))
+  for (r in support_r) {
+    at <- seq_along(sum_mass) + r
+    next_mass[at] <- next_mass[at] + ring_mass[r + 1L] * sum_mass
+  }
+  sum_mass <- next_mass
+}
+target_sum <- ceiling(n_tail * threshold)
+exact_tail <- sum(sum_mass[(seq_along(sum_mass) - 1L) >= target_sum])
+z_cc <- (target_sum - 0.5 - n_tail * mu_r) / (sd_r * sqrt(n_tail))
+cc_tail <- pnorm(z_cc, lower.tail = FALSE)
+stopifnot(equal(sum(sum_mass), 1), all(sum_mass >= 0))
+tail_results <- data.frame(
+  Method = c("CLT, uncorrected", "CLT, continuity corrected",
+             "Simulation, 10,000 means", "Exact empirical resampling law"),
+  Probability = c(normal_tail, cc_tail, sim_tail, exact_tail))
+show_table(tail_results, "Probability of a mean of at least 10.5 rings at n = 30.")
+```
+
+For $n=30$, the standard error is $\sigma/\sqrt{30}=`r f(sd_r,6)`/\sqrt{30}=`r f(se30,6)`$ rings. Standardizing the threshold gives
+\[
+\begin{aligned}
+ P(\bar R_{30}\ge10.5)&=P\!\left(Z_{30}\ge
+       \frac{10.5-`r f(mu_r,6)`}{`r f(se30,6)`}\right)\\
+ &\approx 1-\Phi(`r f(z_cut,6)`)=`r f(normal_tail)`.
+\end{aligned}
+\]
+In R, `pnorm(z_cut, lower.tail = FALSE)` evaluates this upper tail. The observed simulation fraction is $`r hits`/`r reps`=`r f(sim_tail)`$ and its estimated Monte Carlo standard error is $\sqrt{\hat p(1-\hat p)/`r reps`}=`r f(mcse)`$.
+
+\clearpage
+
+### Accuracy of the approximation
+
+The event includes the boundary: the integer total must be at least `r target_sum`. A continuity correction places the normal boundary at `r target_sum-.5`, the midpoint between the two adjacent integer totals. It gives $1-\Phi((`r target_sum-.5`-30\mu)/(\sigma\sqrt{30}))=`r f(cc_tail)`$. The uncorrected normal approximation differs from the simulated fraction by `r f(abs(normal_tail-sim_tail))` in absolute probability.
+
+An exact calculation separates normal approximation error from simulation error. Start with $q_0(0)=1$ and set $q_0(s)=0$ at all other totals. If $p_R(r)$ is the observed ring frequency divided by $N$, independence gives
+\[
+ q_m(s)=\sum_r p_R(r)q_{m-1}(s-r),\qquad
+ P(\bar R_{30}\ge10.5)=\sum_{s\ge `r target_sum`} q_{30}(s)=`r f(exact_tail,6)`.
+\]
+The uncorrected and corrected normal estimates have absolute errors of `r f(abs(normal_tail-exact_tail),6)` and `r f(abs(cc_tail-exact_tail),6)`, respectively. The simulated fraction differs from the exact answer by `r f(abs(sim_tail-exact_tail),6)`. Rounding onto a lattice and residual skewness affect the normal approximation. Only the simulation has Monte Carlo sampling error. All four methods refer to the same empirical reference population.
+
+## D. Interpreting the two theorems (2 points)
+
+The WLLN concerns a window of fixed width in **rings**. For any fixed $\epsilon>0$, the probability of leaving $[\mu-\epsilon,\mu+\epsilon]$ tends to zero. Here the exact SD of $\bar R_n$ falls from `r f(sd_r/sqrt(10))` rings at $n=10$ to `r f(sd_r/sqrt(100))` rings at $n=100$. This explains the narrowing sample-mean boxplots.
+
+The CLT describes the **shape after standardization**. It measures a mean's distance from $\mu$ in standard-error units. In those units the limiting distribution has SD one, and normal quantiles can approximate sample-mean probabilities. Multiplying $n$ by ten makes the unstandardized variance one-tenth as large; the standardization compensates for that change in scale.
+
+Each simulated draw selects a row independently and uniformly with replacement. It allows a given specimen to appear more than once. Dependence among measurements on the same original specimen persists in the source data, and the sampling design of the original field study determines whether distinct original specimens can be treated as independent.
+
+
+\clearpage
+
+### References
+
+\begingroup
+\setlength{\parindent}{-1.4em}
+\setlength{\leftskip}{1.4em}
+
+Blitzstein, J. K., \& Hwang, J. (2019). \textit{Introduction to probability} (2nd ed.). Chapman and Hall/CRC.
+
+Nash, W., Sellers, T., Talbot, S., Cawthorn, A., \& Ford, W. (1994a). \textit{Abalone} [Data set]. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C55C7W}
+
+Nash, W. J., Sellers, T. L., Talbot, S. R., Cawthorn, A. J., \& Ford, W. B. (1994b). \textit{The population biology of abalone (Haliotis species) in Tasmania. I. Blacklip abalone (H. rubra) from the north coast and the islands of Bass Strait} (Technical Report No. 48). Sea Fisheries Division, Department of Primary Industry and Fisheries, Tasmania. \url{https://search.worldcat.org/title/38341057}
+
+R Core Team. (`r R.version$year`). \textit{R: A language and environment for statistical computing} (Version `r as.character(getRversion())`) [Computer software]. R Foundation for Statistical Computing. \url{https://www.R-project.org/}
+
+Xie, Y., Allaire, J. J., \& Grolemund, G. (2018). \textit{R Markdown: The definitive guide}. Chapman and Hall/CRC. \url{https://bookdown.org/yihui/rmarkdown/}
+
+\endgroup
+
+UCI's dataset record and its `abalone.names` file document the measurement units, scaling, and provenance. Computations use R (R Core Team, `r R.version$year`) and R Markdown (Xie et al., 2018). [UCI Abalone dataset and documentation](https://archive.ics.uci.edu/dataset/1/abalone)
+
+\clearpage
+
+# Appendix. Executable R code
+
+The following listing reproduces the analysis and figures in execution order. The companion R script contains the same computations. The setup instructions in Part VI run separately.
+
+### Setup, verified import, and exploration
+
+```{r list-one, ref.label=c('setup','import','dictionary','audit','descriptive','exploratory-figure'), eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+### Empirical laws, moments, and transformations
+
+```{r list-two, ref.label=c('empirical-law','moments','mgf','transformation-figure'), eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+### Joint, conditional, and independent distributions
+
+```{r list-three, ref.label=c('joint-law','joint-probabilities','joint-figure','conditional','conditional-figure','sex-summary','sex-figure','independence'), eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+### Component sums, inequalities, and sampling distributions
+
+```{r list-four, ref.label=c('independent-sums','sum-mgf','sums-figure','inequalities','resampling','wlln-figure','standardized','clt-figure','qq-figure','clt-tail','final-checks','session'), eval=FALSE, echo=TRUE, purl=FALSE}
+```
